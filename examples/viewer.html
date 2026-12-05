@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlanetViewer — procedural-planets</title>
+<style>
+  #view { position: fixed; inset: 0; }
+  .bar { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .bar button { background: #111722; color: #c9d1dc; border: 1px solid #263041; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+  .bar button:hover { border-color: #3b82f6; }
+</style>
+  <script type="module" crossorigin src="/ProceduralPlanets/assets/examples/viewer-CoUCD-Rb.js"></script>
+  <link rel="modulepreload" crossorigin href="/ProceduralPlanets/assets/Planet-Cn8gRbBf.js">
+  <link rel="modulepreload" crossorigin href="/ProceduralPlanets/assets/PlanetRenderer-DZsPZF87.js">
+  <link rel="modulepreload" crossorigin href="/ProceduralPlanets/assets/PlanetViewer-CGJINtvs.js">
+  <link rel="stylesheet" crossorigin href="/ProceduralPlanets/assets/example-DlwbkSBB.css">
+</head>
+<body>
+<div id="view"></div>
+<div class="info">
+  <h1>PlanetViewer</h1>
+  <p>A self-contained viewer (own renderer, camera, orbit controls, starfield) in a few lines.</p>
+</div>
+<div class="bar" id="bar"></div>
+</body>
+</html>
