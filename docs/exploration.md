@@ -45,8 +45,12 @@ mouse begins manual flight and cancels an ongoing approach.
 
 Explore opens above **Meridian**, a charted world in sector 1/0/0: one
 shipped tectonic bake (rivers included) and the package's own trees. A
-landing light, Haven, stands on a sunlit coast. The column is drawn with the
-flight view; the amber marker stays on screen while it is in front of you.
+landing light, Haven, stands on a sunlit coast: a ring and a cross a few
+hundred metres across, with the shaft starting above head height so you can
+stand in the middle of it. The amber marker stays on screen while it is in
+front of you. Meridian's ground mesh is kept finer than the shared preset
+(depth 13) so the surface you land on is the one you were flying over, and
+its cloud deck starts about half a kilometre up, thin enough that the coast shows through from a few kilometres above.
 The Solar System is still there, one sector away, from Navigation. The
 universe seed does not move Meridian.
 

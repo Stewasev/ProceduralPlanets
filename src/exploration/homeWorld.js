@@ -60,7 +60,20 @@ export function homeSystem() {
       riverWidth: 1,
       treesEnabled: true,
       treeDensity: 0.9,
-      cloudCoverage: 0.42,
+      // The shell cannot be thinner than 0.0005 of the radius (~3 km here).
+      // A low base and a broken deck, so 5 km up is above the clouds and the
+      // coast shows through.
+      cloudCoverage: 0.22,
+      cloudAltitude: 0.5 / HOME_RADIUS,
+      cloudThickness: 0.0005,
+      // Finer mesh than the exploration default: at eye height the default
+      // depth leaves hundred-metre facets, and the walk stands on the real
+      // surface, so the camera ends up inside them.
+      maxDepth: 13,
+      chunkRes: 64,
+      // Trees start drawing, and baking, well above the deck.
+      treeDistance: 9000,
+      ambient: 0.09,
       tempBias: 0,
     },
   };

@@ -196,6 +196,10 @@ describe('charted first world', () => {
     expect(world.home).toBe(true);
     expect(world.radius).toBeGreaterThan(6000);
     expect(world.beacon.name).toBe('Haven');
+    expect(world.params.maxDepth).toBe(13);
+    expect(world.params.chunkRes).toBe(64);
+    expect(world.params.cloudAltitude * world.radius).toBeCloseTo(0.5, 5);
+    expect(world.params.cloudCoverage).toBe(0.22);
     expect(homeSystem().star.name).toBe('Aurel');
     expect(nearbySystems('42', zero()).some(system => system.id === 'sol')).toBe(true);
     expect(nearbySystems('42', zero()).some(system => system.id === 'meridian')).toBe(true);

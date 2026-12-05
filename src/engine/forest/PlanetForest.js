@@ -58,7 +58,8 @@ const SLOT_COLS = 32;            // tiles per atlas row (1024 texels)
 // full 32-row slots: [0, 768) full, [768, 1280) halves, [1280, 2048) quarters.
 const SLOT_SPLIT = [[0, 768, 32], [768, 1280, 16], [1280, 2048, 8]];
 const SLOT_CAPS = [8, 16, 32];
-const BAKE_ROWS_PER_FRAME = 320; // candidate rows (x 32) baked per frame
+const BAKE_ROWS_PER_FRAME = 640; // candidate rows (x 32) baked per frame
+const IMPOSTOR_VIEWS_PER_FRAME = 12; // of the one-time atlas; the rest wait for later frames
 const BOUNDS_PER_FRAME = 8;      // tile height bounds sampled per frame (CPU, nearest first)
 
 // the equal-angle cube faces (must match TREE_PLACE_GLSL)
@@ -153,7 +154,11 @@ function bakeImpostors(renderer, key, uniforms) {
   let map = _atlases.get(renderer);
   if (!map) { map = new Map(); _atlases.set(renderer, map); }
   const hit = map.get(key);
-  if (hit) { hit.refs++; return hit; }
+  if (hit) {
+    if (!hit.done) stepImpostorBake(renderer, hit);
+    else hit.refs++;
+    return hit;
+  }
   const { trees, leafTex, barkTex } = models();
   const make = () => new THREE.WebGLRenderTarget(IMP_ATLAS, IMP_ATLAS, {
     generateMipmaps: true,
@@ -180,71 +185,92 @@ function bakeImpostors(renderer, key, uniforms) {
   scene.add(mesh);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10);
   cam.matrixAutoUpdate = false;
+  const job = {
+    albedo, normal, refs: 1, key, map, done: false, cursor: 0, cleared: -1,
+    mat, mesh, scene, cam, trees,
+    D: new THREE.Vector3(), R: new THREE.Vector3(), U: new THREE.Vector3(), P: new THREE.Vector3(),
+    Y: new THREE.Vector3(0, 1, 0),
+  };
+  map.set(key, job);
+  stepImpostorBake(renderer, job);
+  return job;
+}
+
+// A slice of the hemi-octahedral atlas. The whole bake is a few hundred
+// draws; doing it in one frame is the stall the first time trees appear.
+function stepImpostorBake(renderer, job) {
+  if (job.done) return;
+  const { mat, mesh, cam, scene, trees, albedo, normal } = job;
+  const perPass = trees.length * FRAMES * FRAMES;
   const prevTarget = renderer.getRenderTarget();
   const prevClear = renderer.getClearColor(new THREE.Color());
   const prevAlpha = renderer.getClearAlpha();
   const prevAuto = renderer.autoClear;
   renderer.autoClear = false;
-  const D = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), P = new THREE.Vector3();
-  const Y = new THREE.Vector3(0, 1, 0);
-  for (const [pass, rt] of [[0, albedo], [1, normal]]) {
-    rt.texture.generateMipmaps = false;     // once, after the last view
-    mat.uniforms.uBakeMode.value = pass;
-    rt.scissorTest = false;
-    rt.viewport.set(0, 0, IMP_ATLAS, IMP_ATLAS);
-    renderer.setRenderTarget(rt);
-    // empty texels: a dull foliage colour / a normal facing the viewer at
-    // mid depth, so the mips and the linear filter do not darken the
-    // silhouettes
-    if (pass === 0) renderer.setClearColor(new THREE.Color(0.32, 0.38, 0.24), 0);
-    else renderer.setClearColor(new THREE.Color(0.5, 0.5, 0.75), 0.5);
-    renderer.clear(true, true, false);
-    rt.scissorTest = true;
-    for (let s = 0; s < trees.length; s++) {
-      const { geometry, bounds } = trees[s];
-      mesh.geometry = geometry;
-      mat.uniforms.uBakeSpecies.value = s;
-      const ox = (s & 1) * FRAMES * FRAME_PX, oy = (s >> 1) * FRAMES * FRAME_PX;
-      const r = bounds.radius;
-      cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r;
-      cam.near = 0.01; cam.far = r * 4;
-      cam.updateProjectionMatrix();
-      for (let j = 0; j < FRAMES; j++) {
-        for (let i = 0; i < FRAMES; i++) {
-          hemiOctDecode(i / (FRAMES - 1), j / (FRAMES - 1), D);
-          if (Math.abs(D.y) > 0.9999) R.set(1, 0, 0); else R.crossVectors(Y, D).normalize();
-          U.crossVectors(D, R);
-          P.set(0, bounds.centerY, 0).addScaledVector(D, r * 2);
-          cam.matrixWorld.makeBasis(R, U, D).setPosition(P);
-          mat.uniforms.uBakeRight.value.copy(R);
-          mat.uniforms.uBakeUp.value.copy(U);
-          mat.uniforms.uBakeDir.value.copy(D);
-          mat.uniforms.uBakeSphere.value.set(0, bounds.centerY, 0, r);
-          cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-          rt.viewport.set(ox + i * FRAME_PX, oy + j * FRAME_PX, FRAME_PX, FRAME_PX);
-          rt.scissor.copy(rt.viewport);
-          renderer.setRenderTarget(rt);
-          renderer.clear(false, true, false);
-          renderer.render(scene, cam);
-        }
-      }
+  let left = IMPOSTOR_VIEWS_PER_FRAME;
+  while (left > 0 && job.cursor < perPass * 2) {
+    const pass = job.cursor < perPass ? 0 : 1;
+    const rt = pass === 0 ? albedo : normal;
+    const local = job.cursor - pass * perPass;
+    if (job.cleared !== pass) {
+      rt.texture.generateMipmaps = false;
+      rt.scissorTest = false;
+      rt.viewport.set(0, 0, IMP_ATLAS, IMP_ATLAS);
+      renderer.setRenderTarget(rt);
+      if (pass === 0) renderer.setClearColor(new THREE.Color(0.32, 0.38, 0.24), 0);
+      else renderer.setClearColor(new THREE.Color(0.5, 0.5, 0.75), 0.5);
+      renderer.clear(true, true, false);
+      rt.scissorTest = true;
+      job.cleared = pass;
     }
-    // one empty draw with mipmapping on: three regenerates the chain
-    rt.scissorTest = false;
-    rt.viewport.set(0, 0, IMP_ATLAS, IMP_ATLAS);
-    rt.texture.generateMipmaps = true;
-    mesh.visible = false;
+    const s = Math.floor(local / (FRAMES * FRAMES));
+    const rem = local % (FRAMES * FRAMES);
+    const j = Math.floor(rem / FRAMES);
+    const i = rem % FRAMES;
+    const { geometry, bounds } = trees[s];
+    mesh.geometry = geometry;
+    mat.uniforms.uBakeMode.value = pass;
+    mat.uniforms.uBakeSpecies.value = s;
+    const r = bounds.radius;
+    cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r;
+    cam.near = 0.01; cam.far = r * 4;
+    cam.updateProjectionMatrix();
+    hemiOctDecode(i / (FRAMES - 1), j / (FRAMES - 1), job.D);
+    if (Math.abs(job.D.y) > 0.9999) job.R.set(1, 0, 0); else job.R.crossVectors(job.Y, job.D).normalize();
+    job.U.crossVectors(job.D, job.R);
+    job.P.set(0, bounds.centerY, 0).addScaledVector(job.D, r * 2);
+    cam.matrixWorld.makeBasis(job.R, job.U, job.D).setPosition(job.P);
+    mat.uniforms.uBakeRight.value.copy(job.R);
+    mat.uniforms.uBakeUp.value.copy(job.U);
+    mat.uniforms.uBakeDir.value.copy(job.D);
+    mat.uniforms.uBakeSphere.value.set(0, bounds.centerY, 0, r);
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    const ox = (s & 1) * FRAMES * FRAME_PX, oy = (s >> 1) * FRAMES * FRAME_PX;
+    rt.viewport.set(ox + i * FRAME_PX, oy + j * FRAME_PX, FRAME_PX, FRAME_PX);
+    rt.scissor.copy(rt.viewport);
     renderer.setRenderTarget(rt);
+    renderer.clear(false, true, false);
     renderer.render(scene, cam);
+    job.cursor++;
+    left--;
+  }
+  if (job.cursor >= perPass * 2) {
+    mesh.visible = false;
+    for (const rt of [albedo, normal]) {
+      rt.scissorTest = false;
+      rt.viewport.set(0, 0, IMP_ATLAS, IMP_ATLAS);
+      rt.texture.generateMipmaps = true;
+      renderer.setRenderTarget(rt);
+      renderer.render(scene, cam);
+    }
     mesh.visible = true;
+    job.done = true;
+    job.mat.dispose();
+    job.mat = null;
   }
   renderer.setClearColor(prevClear, prevAlpha);
   renderer.autoClear = prevAuto;
   renderer.setRenderTarget(prevTarget);
-  mat.dispose();
-  const entry = { albedo, normal, refs: 1, key, map };
-  map.set(key, entry);
-  return entry;
 }
 
 function releaseImpostors(entry) {
@@ -252,6 +278,7 @@ function releaseImpostors(entry) {
   entry.map.delete(entry.key);
   entry.albedo.dispose();
   entry.normal.dispose();
+  entry.mat?.dispose();
 }
 
 // ------------------------------------------------------------ geometries
@@ -678,7 +705,8 @@ export class PlanetForest {
       }
     }
     setInstances(this.impostors.geometry, 'iChunk', 4, cd, chunks);
-    this.impostors.visible = chunks > 0;
+    // A half-built atlas reads as missing trees. Tiles keep baking underneath.
+    this.impostors.visible = !!this._impostorEntry?.done && chunks > 0;
     this.info.chunks = chunks;
 
     // ---- full trees near the camera (from the read-back tiles)
@@ -725,8 +753,9 @@ export class PlanetForest {
     });
     this.info.meshes = meshes;
     this.info.tiles = list.length;
-    this.group.visible = chunks > 0 || meshes > 0;
-    this._renderShadows(renderer, cam, list, H, fullR);
+    this.group.visible = this.impostors.visible || meshes > 0;
+    if (this._impostorEntry?.done) this._renderShadows(renderer, cam, list, H, fullR);
+    else u.uTreeShadowOn.value = 0;
     this._lastVisible = this.group.visible;
     this._lastChunks = chunks;
     this._lastMeshes = meshes;
@@ -840,7 +869,10 @@ export class PlanetForest {
   _ensureImpostors(renderer) {
     const c = this.config;
     const key = JSON.stringify([c.leaf, c.bark]);
-    if (key === this._impostorKey && this._impostorEntry) return;
+    if (key === this._impostorKey && this._impostorEntry) {
+      if (!this._impostorEntry.done) stepImpostorBake(renderer, this._impostorEntry);
+      return;
+    }
     const next = bakeImpostors(renderer, key, this.uniforms);
     releaseImpostors(this._impostorEntry);
     this._impostorEntry = next;
