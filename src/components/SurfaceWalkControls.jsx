@@ -29,7 +29,7 @@ function CircleControl({ label, onChange }) {
   </div>;
 }
 
-export default function SurfaceWalkControls({ getWalker, onToggle, available = true }) {
+export default function SurfaceWalkControls({ getWalker, onToggle, available = true, walkLabel = 'Walk', exitLabel = 'Exit walk', blocked = 'Aim at a rocky planet’s surface to walk.' }) {
   const [active, setActive] = useState(false), [notice, setNotice] = useState('');
   const [focused, setFocused] = useState(false), [speed, setSpeed] = useState(1);
   useEffect(() => {
@@ -42,9 +42,9 @@ export default function SurfaceWalkControls({ getWalker, onToggle, available = t
   if (!available && !active) return null;
   return <div className={`surface-walk-ui${active ? ' is-walking' : ''}`}>
     <button className="surface-walk-button" type="button" aria-pressed={active}
-      title={active ? 'Return to orbit' : 'Walk on the surface where you are looking'}
-      onClick={() => { const ok = onToggle(); setActive(!!getWalker()?.active); setNotice(ok === false ? 'Aim at a rocky planet’s surface to walk.' : ''); }}>
-      {active ? <Orbit size={20} /> : <Footprints size={20} />}<span>{active ? 'Exit walk' : 'Walk'}</span>
+      title={active ? exitLabel : walkLabel}
+      onClick={() => { const ok = onToggle(); setActive(!!getWalker()?.active); setNotice(ok === false ? blocked : ''); }}>
+      {active ? <Orbit size={20} /> : <Footprints size={20} />}<span>{active ? exitLabel : walkLabel}</span>
     </button>
     {notice && <span className="walk-notice" role="status">{notice}</span>}
     {active && <>

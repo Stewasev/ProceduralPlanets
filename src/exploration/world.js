@@ -2,6 +2,7 @@
 // navigation independent of the number of light years already travelled.
 // A compensated remainder preserves fine movement even within a light-year sector.
 import { generateSolarSystem } from './solarSystem.js';
+import { homeSectorKey, homeSystem } from './homeWorld.js';
 export const AU = 149_597_870.7;
 export const LIGHT_YEAR = 9_460_730_472_580.8;
 export const SECTOR_SIZE = 4 * LIGHT_YEAR;
@@ -107,7 +108,8 @@ export function nearbySystems(seed, player) {
   const candidates = [];
   for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
     const sector = { x: player.sector.x + x, y: player.sector.y + y, z: player.sector.z + z };
-    const system = systemKey(sector) === '0:0:0' ? generateSolarSystem() : generateSystem(seed, sector);
+    const key = systemKey(sector);
+    const system = key === '0:0:0' ? generateSolarSystem() : key === homeSectorKey() ? homeSystem() : generateSystem(seed, sector);
     candidates.push({ system, distance: length(relative(system.star.position, player)) });
   }
   return candidates.sort((a, b) => a.distance - b.distance || a.system.key.localeCompare(b.system.key))

@@ -18,20 +18,37 @@ Interstellar presets provide useful starting values. The instruments show actual
 speed separately
 from selected speed, plus distances in metres, kilometres, AU or light years.
 
-Within 100 body radii, a proximity brake limits travel speed to half the
-clearance to the nearest body per second, even during boost. A swept sphere test
-prevents travel through an entire known body in a single frame. Terrestrial clearance includes the maximum
-terrain relief. This is free flight outside a conservative terrain envelope,
-not a surface walking or landing simulation. An obstruction cancels targeted
-approach; manual flight can steer around it.
+Within 100 body radii, and only for a body whose surface is not loaded, a
+proximity brake limits travel speed to half the clearance to that body's
+envelope per second. Shift bypasses that far brake (×20) but not the
+coordinate limit. A swept test prevents travel through an entire known body
+in a single frame.
+
+Once a terrestrial surface is loaded, clearance is the real ground under the
+ship: terrain or sea, whichever is higher, plus about 40 cm. Valleys are
+open; the old envelope (radius + maximum relief) only stops a step long
+enough to skip the shell. Descent speed tracks altitude, and horizontal
+speed keeps a floor near the ground so a low pass does not stall. Shift near
+the ground is ×3 on that cap, not a way through the terrain. G, or Step out,
+stands you up when you are already within about 12 m of that surface. The
+camera stays where it is. Take off (G again) resumes flight from that spot.
+An obstruction cancels targeted approach; manual flight can steer around it.
 
 Click a body in the nearby catalogue to target and face it, or press F while
 flying to select a body near the reticle. **Approach target** accelerates travel
-over astronomical distances and slows exponentially to an orbital viewing
-position (2.6 radii for planets, 5 radii for stars). Stop, Escape, manual movement,
-mouse look, loss of focus and hidden tabs cancel approach. It can be started
-without mouse capture. Capturing the mouse begins manual flight and cancels
-an ongoing approach.
+over astronomical distances and slows exponentially. For a loaded terrestrial
+world it stops about 12 km above the surface under the ship; otherwise it
+stops at an orbital viewing position (2.6 radii for planets, 5 radii for
+stars). Stop, Escape, manual movement, mouse look, loss of focus and hidden
+tabs cancel approach. It can be started without mouse capture. Capturing the
+mouse begins manual flight and cancels an ongoing approach.
+
+Explore opens above **Meridian**, a charted world in sector 1/0/0: one
+shipped tectonic bake (rivers included) and the package's own trees. A
+landing light, Haven, stands on a sunlit coast. The column is drawn with the
+flight view; the amber marker stays on screen while it is in front of you.
+The Solar System is still there, one sector away, from Navigation. The
+universe seed does not move Meridian.
 
 Changing the universe seed regenerates the universe and resets the starting
 position near Earth. The Solar System occupies sector 0/0/0; systems elsewhere
@@ -127,15 +144,16 @@ it does not claim to benchmark continuous interstellar rendering.
 
 The Vitest suite covers deterministic regeneration and diversity, physical
 radii/orbits, signed coordinates and fine movement, sector boundaries, speed
-and key layouts, proximity braking, swept collision, approach cancellation,
-progressive streaming, revisit determinism and immediate resource release.
+and key layouts, proximity braking, swept collision, sampled-surface descent,
+approach cancellation, progressive streaming, revisit determinism and
+immediate resource release.
 API tests do not require a running database. Screenshot timing or cloud frame
 rates are not GPU performance measurements; test on user hardware before
 selecting more expensive terrain/cloud budgets.
 
 ## Solar System, settings and photo mode
 
-Explore now starts at Earth. See [Solar System catalogue](solar-system.md) for
+Explore starts at Meridian. Return to the Solar System from Navigation. See [Solar System catalogue](solar-system.md) for
 sources, included moons and approximation limits. The procedural seed controls
 other sector systems; the real catalogue is independent of it.
 
@@ -144,8 +162,10 @@ notch, Shift applies ×20, and the km/s input accepts scientific notation. The
 logarithmic slider expands with the selected speed. Values saturate only at the
 finite JavaScript number range. A separate movement budget stops at the safe
 integer sector boundary, preserves neighbour discovery and reports that limit.
-Braking applies within 100 body radii, allowing unrestricted travel through
-interstellar space. Approach uses exponential deceleration without a speed cap.
+Far from a loaded surface, braking applies within 100 body radii, allowing
+unrestricted travel through interstellar space. Near loaded ground, speed
+follows altitude instead. Approach uses exponential deceleration without a
+separate speed cap, and stops at low altitude when the surface is loaded.
 
 Render settings persist in localStorage on this device. Presets and controls
 apply render pixel scale (up to 16 megapixels and the GPU texture-size limit), terrain depth, cloud sample count/resolution,

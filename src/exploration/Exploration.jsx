@@ -59,6 +59,11 @@ export default function Exploration({ onExit }) {
       if (photo && event.code === 'Escape') { togglePhoto(false); return; }
       if (event.target.closest?.('input,select,textarea') || event.ctrlKey || event.metaKey || event.repeat) return;
       if (event.code === 'KeyP') { event.preventDefault(); togglePhoto(!photo); }
+      if (!photo && event.code === 'KeyG') {
+        event.preventDefault();
+        const ok = explorerRef.current?.toggleWalk();
+        if (ok) setPanel(null);
+      }
       if (photo && event.code === 'KeyH') { event.preventDefault(); setHideUI(value => !value); }
     };
     document.addEventListener('keydown', key);
@@ -83,7 +88,7 @@ export default function Exploration({ onExit }) {
   return <main className={`exploration${locked ? ' exploration-locked' : ''}${photo ? ' exploration-photo' : ''}${hideUI ? ' exploration-hide-ui' : ''}`} aria-label={translate("Infinite world exploration")}>
     <header className="exploration-header">
       <button type="button" onClick={onExit}><ArrowLeft size={16} /> {translate("Return to studio")}</button>
-      <strong><Orbit size={18} /> {translate("Explore")} <span>{translate("Real scale · endless discoveries")}</span></strong>
+      <strong><Orbit size={18} /> {translate("Explore")} <span>{translate("Meridian · orbit to the ground")}</span></strong>
       <nav aria-label={translate("Explore tools")}>
         <LanguageSwitcher />
         <button type="button" aria-pressed={photo} onClick={() => togglePhoto(!photo)}><Camera size={16} /> {photo ? translate('Exit photo') : translate('Photo')}</button>
@@ -93,10 +98,11 @@ export default function Exploration({ onExit }) {
     </header>
     <div className="exploration-view">
       <canvas key={seed} ref={canvasRef} aria-label={translate("Free flight view. Click to capture the mouse. Double-click a planet to teleport.")} />
-      {!photo && <SurfaceWalkControls getWalker={() => explorerRef.current?.walker} onToggle={() => { const ok = explorerRef.current?.toggleWalk(); if (ok) setPanel(null); return ok; }} />}
+      {!photo && <SurfaceWalkControls getWalker={() => explorerRef.current?.walker} walkLabel={translate("Step out")} exitLabel={translate("Take off")} blocked={translate("Fly down to just above the ground, then step out.")} onToggle={() => { const ok = explorerRef.current?.toggleWalk(); if (ok) setPanel(null); return ok; }} />}
       {!photo && <>
         <div className="exploration-reticle" aria-hidden>+</div>
         {settings.showTargetMarker && hud?.marker && <div className="exploration-marker" style={{ left: `${hud.marker.x}%`, top: `${hud.marker.y}%` }}><Crosshair size={22} /><span>{translate(hud.target.name)}</span></div>}
+        {settings.showTargetMarker && hud?.beacon && <div className="exploration-marker exploration-beacon" style={{ left: `${hud.beacon.x}%`, top: `${hud.beacon.y}%` }}><Crosshair size={18} /><span>{translate(hud.beacon.name)}</span></div>}
         <section className="exploration-telemetry" aria-label={translate("Flight instruments")}>
           <span className="exploration-eyebrow">{translate(hud?.walking ? "SURFACE WALK" : "FREE FLIGHT")}</span><strong>{formatSpeed(hud?.speed ?? 0)}</strong>
           <span>{translate("Selected")} {formatSpeed(speed)} {hud?.limited && translate('· proximity brake')} {hud?.blocked && translate('· obstacle')} {hud?.coordinateLimited && translate('· coordinate boundary')}</span>
@@ -128,10 +134,10 @@ export default function Exploration({ onExit }) {
             }
           }} />
           <div className="exploration-presets">{[[1, translate('Precise')], [100, translate('Orbit')], [AU, translate('System')], [LIGHT_YEAR * .05, translate('Interstellar')]].map(([value, label]) => <button key={label} type="button" onClick={() => changeSpeed(value)}>{translate(label)}</button>)}</div>
-          <p className="exploration-help">{translate("Mouse to look · wheel changes speed · Shift ×20 and bypasses braking")}<br />{translate("Space / Ctrl rise / descend · F targets your view")}<br />{translate("Double-click a planet to teleport to orbit.")}<br />{translate("Automatic braking within 100 radii of a body unless Shift is held. Travel may exceed light speed; the numeric coordinate boundary is shown if reached.")}</p>
+          <p className="exploration-help">{translate("Mouse to look · wheel changes speed · Shift ×20, ×3 near the ground")}<br />{translate("Space / Ctrl rise / descend · F targets your view · G steps out or takes off")}<br />{translate("Double-click a planet to teleport to orbit.")}<br />{translate("Near a world, speed follows your height above the real ground so you can skim and land. Far away, braking still applies within 100 radii unless Shift is held.")}</p>
           <label htmlFor="flight-layout">{translate("Keyboard layout")}</label><select id="flight-layout" value={settings.layout} onChange={e => update({ layout: e.target.value })}><option value="wasd">{translate("WASD · QWERTY")}</option><option value="azerty">{translate("ZQSD · AZERTY")}</option></select>
           <div className="exploration-target-actions"><button type="button" disabled={!hud?.target || !!error} onClick={() => explorerRef.current?.approach()}>{translate("Approach target")}</button><button type="button" disabled={!hud?.approaching} onClick={() => explorerRef.current?.flight.clear()}>{translate("Stop")}</button></div>
-          <p className="exploration-help">{translate("Approach slows to an orbital viewing distance. Movement or mouse look cancels it; Esc pauses flight.")}</p>
+          <p className="exploration-help">{translate("Approach slows to about 12 km above a loaded world, or to orbit if its surface is not loaded yet. Movement or mouse look cancels it; Esc pauses flight.")}</p>
         </>}
         {panel === 'destinations' && <>
           <p className="exploration-help">{translate("Click a destination to aim at it. Double-click to teleport to orbit.")}</p>
@@ -141,7 +147,7 @@ export default function Exploration({ onExit }) {
           <label htmlFor="exploration-search">{translate("Find a nearby body")}</label><input id="exploration-search" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={translate("Earth, Titan, a distant sun…")} />
           <div className="exploration-catalogue">{hud?.systems.map(system => <section key={system.id}>
             <button type="button" className={hud.target?.id === system.star.id ? 'selected' : ''} onClick={() => select(system.star)} onDoubleClick={() => explorerRef.current?.teleport(system.star)}><span>☀ {translate(system.star.name)}</span><small>{formatDistance(length(relative(system.star.position, hud.position)))}</small></button>
-            <small className="exploration-system-type">{system.id === 'sol' ? translate('Solar System · mean orbital scale') : translate("{0} · {1} planets", { 0: translate(system.star.preset), 1: system.bodies.length - 1 })}</small>
+            <small className="exploration-system-type">{system.id === 'sol' ? translate('Solar System · mean orbital scale') : system.id === 'meridian' ? translate('Charted world · tectonics, rivers and trees') : translate("{0} · {1} planets", { 0: translate(system.star.preset), 1: system.bodies.length - 1 })}</small>
             {system.bodies.slice(1).filter(body => `${body.name} ${translate(body.name)}`.toLowerCase().includes(search.toLowerCase())).map(body => <button key={body.id} type="button" className={`${hud.target?.id === body.id ? 'selected' : ''}${body.parentId ? ' exploration-moon' : ''}`} onClick={() => select(body)} onDoubleClick={() => explorerRef.current?.teleport(body)}><span>{translate(body.name)}{body.parentId && <small> {translate("· moon")}</small>}</span><small>{formatDistance(length(relative(body.position, hud.position)))}</small></button>)}
           </section>)}</div>
         </>}
