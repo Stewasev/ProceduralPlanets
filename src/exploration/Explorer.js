@@ -72,7 +72,14 @@ export class Explorer {
           lightSource: new THREE.Vector3(...Object.values(relative(system.star.position, body.position))).normalize(),
         });
         planet.userData.explorationIntrinsic = Object.fromEntries(['cloudsEnabled', 'atmoEnabled', 'gasAtmoStrength', 'starBloom'].map(key => [key, planet.params[key]]));
-        planet.set(bodySettings(this.settings, planet.userData.explorationIntrinsic));
+        planet.userData.homeWorld = !!body.home;
+        const patch = bodySettings(this.settings, planet.userData.explorationIntrinsic);
+        // Meridian keeps a finer ground than the shared preset. The quadtree
+        // only builds those levels near the camera, so orbit is unchanged.
+        if (body.home) patch.maxDepth = Math.max(patch.maxDepth, 13);
+        const changes = Object.fromEntries(Object.entries(patch).filter(([key, value]) => planet.params[key] !== value));
+        if (Object.keys(changes).length) planet.set(changes);
+        if (body.home) planet.loadAddons();
         planet.scale.setScalar(body.radius / 2000);
         this.scene.add(planet);
         return planet;
@@ -241,6 +248,7 @@ export class Explorer {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1) * this.settings.renderScale);
     for (const { resource } of this.stream.entries.values()) {
       const patch = bodySettings(this.settings, resource.userData.explorationIntrinsic);
+      if (resource.userData.homeWorld) patch.maxDepth = Math.max(patch.maxDepth, 13);
       const changes = Object.fromEntries(Object.entries(patch).filter(([key, value]) => resource.params[key] !== value));
       if (Object.keys(changes).length) {
         this.planets.release(resource);

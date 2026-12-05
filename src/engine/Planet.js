@@ -986,8 +986,14 @@ export class Planet extends THREE.Object3D {
     const R = p.radius;
     if (p.mode === 'planet') {
       const relief = p.heightScale + this.paintLayers.maxHeight;
-      const alt = dist - (R + relief);
-      return [Math.max(0.05, alt * 0.8), dist + R + relief + 10];
+      const above = dist - R;
+      // The 0.05 floor keeps shoreline precision on a distant view. Inside the
+      // relief it is a long way (on a kilometre-scaled body, tens or hundreds
+      // of metres) and it clips the ground you are flying over.
+      const near = above > relief + 0.5
+        ? Math.max(0.05, (above - relief) * 0.8)
+        : Math.max(2e-4, Math.min(0.05, Math.max(above, 0.002) * 0.25));
+      return [near, dist + R + relief + 10];
     }
     const shell = p.mode === 'star'
       ? R * (1.02 + p.starPulseAmount * 3)
