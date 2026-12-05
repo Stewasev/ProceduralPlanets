@@ -2,8 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { PerspectiveCamera } from 'three';
 import { Planet, PlanetRenderer } from '../src/lib/index.js';
 import { AU, LIGHT_YEAR, SECTOR_SIZE, MAX_BODIES, MAX_SYSTEMS, MIN_SPEED, generateSystem, nearbySystems, desiredBodies, position, translate, relative, length, clearanceRadius, formatDistance } from '../src/exploration/world.js';
-import { Flight, clampSpeed, coordinateTravelBudget, movement, wheelSpeed, safeTravel, bindFlightInput } from '../src/exploration/flight.js';
+import { Flight, clampSpeed, coordinateTravelBudget, movement, wheelSpeed, safeTravel, bindFlightInput, HOVER_KM, APPROACH_CLEARANCE_KM } from '../src/exploration/flight.js';
 import { SystemStream } from '../src/exploration/streaming.js';
+import { HOME_NAME, HOME_SECTOR, homeSystem } from '../src/exploration/homeWorld.js';
 
 const zero = () => position();
 const rock = (p = position()) => ({ id: 'test', position: p, radius: 100, type: 'terrestrial', params: { heightScale: 4 } });
@@ -144,6 +145,60 @@ describe('free flight and controlled approach', () => {
     expect(flight.approaching).toBe(null);
     flight.approaching = body; flight.keys.add('KeyD'); flight.step(0.016, [body]);
     expect(flight.approaching).toBe(null);
+  });
+  it('descends through the relief envelope to the sampled land or sea', () => {
+    const body = { ...rock(), params: { heightScale: 400 } };
+    const envelope = clearanceRadius(body);
+    expect(envelope).toBeGreaterThan(115);
+    const flight = new Flight(position(undefined, { x: -110, y: 0, z: 0 }), new PerspectiveCamera());
+    flight.surface = (candidate, dir) => candidate.id === body.id ? 100 + (dir.x > 0.2 ? 8 : 0) : null;
+    flight.speed = 80;
+    flight.keys = new Set(['KeyD']);
+    for (let i = 0; i < 400; i++) flight.step(0.05, [body]);
+    const gap = length(relative(body.position, flight.position));
+    expect(gap).toBeLessThan(envelope - 5);
+    expect(gap).toBeGreaterThan(100);
+    expect(gap).toBeLessThan(100 + HOVER_KM + 2);
+  });
+  it('scales speed with altitude above the sampled surface and still blocks a dive', () => {
+    const body = rock(position(undefined, { x: 0, y: 0, z: -130 }));
+    const flight = new Flight(zero(), new PerspectiveCamera());
+    flight.surface = () => 100;
+    flight.speed = 100;
+    flight.keys = new Set(['KeyW']);
+    flight.step(0.05, [body]);
+    expect(flight.limited).toBe(true);
+    expect(flight.actualSpeed).toBeLessThan(60);
+    expect(flight.actualSpeed).toBeGreaterThan(1);
+    for (let i = 0; i < 800; i++) flight.step(0.05, [body]);
+    const gap = length(relative(body.position, flight.position)) - 100;
+    expect(gap).toBeGreaterThan(HOVER_KM * 0.5);
+    expect(gap).toBeLessThan(1);
+  });
+  it('approaches a loaded surface to the low-altitude stop, not 2.6 radii', () => {
+    const body = rock(position(undefined, { x: 10_000, y: 0, z: 0 }));
+    const flight = new Flight(zero(), new PerspectiveCamera());
+    flight.surface = () => 102;
+    flight.approaching = body;
+    for (let i = 0; i < 800; i++) flight.step(0.05, [body]);
+    expect(flight.approaching).toBe(null);
+    expect(length(relative(body.position, flight.position))).toBeCloseTo(102 + APPROACH_CLEARANCE_KM, 0);
+  });
+});
+
+describe('charted first world', () => {
+  it('keeps Meridian fixed in its sector and beside the Solar System', () => {
+    const there = nearbySystems('42', position(HOME_SECTOR));
+    const again = nearbySystems('other-seed', position(HOME_SECTOR));
+    expect(there[0].id).toBe('meridian');
+    expect(there[0].bodies.map(body => body.id)).toEqual(again[0].bodies.map(body => body.id));
+    const world = there[0].bodies.find(body => body.name === HOME_NAME);
+    expect(world.home).toBe(true);
+    expect(world.radius).toBeGreaterThan(6000);
+    expect(world.beacon.name).toBe('Haven');
+    expect(homeSystem().star.name).toBe('Aurel');
+    expect(nearbySystems('42', zero()).some(system => system.id === 'sol')).toBe(true);
+    expect(nearbySystems('42', zero()).some(system => system.id === 'meridian')).toBe(true);
   });
 });
 

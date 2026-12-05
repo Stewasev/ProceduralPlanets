@@ -60,17 +60,21 @@ export class SurfaceWalker {
     this.clear();
     if (this.focused) this.canvas.ownerDocument.exitPointerLock();
   }
-  enter(planet) {
+  enter(planet, direction = null) {
     if (planet.params.mode !== 'planet') return false;
     this.camera.updateMatrixWorld();
-    const ray = new Ray(this.camera.position.clone(), this.camera.getWorldDirection(new Vector3()));
-    let hit = pickPlanetRay(planet, ray);
-    if (planet.params.waterEnabled) {
-      const localRay = ray.clone().applyMatrix4(planet.matrixWorld.clone().invert());
-      const sea = localRay.intersectSphere(new Sphere(new Vector3(), planet.uniforms.uSeaRadius.value), new Vector3());
-      if (sea) {
-        const world = sea.clone().applyMatrix4(planet.matrixWorld);
-        if (!hit || ray.origin.distanceTo(world) < hit.distance) hit = { direction: sea.normalize() };
+    let hit = null;
+    if (direction?.isVector3) hit = { direction: direction.clone().normalize() };
+    else {
+      const ray = new Ray(this.camera.position.clone(), this.camera.getWorldDirection(new Vector3()));
+      hit = pickPlanetRay(planet, ray);
+      if (planet.params.waterEnabled) {
+        const localRay = ray.clone().applyMatrix4(planet.matrixWorld.clone().invert());
+        const sea = localRay.intersectSphere(new Sphere(new Vector3(), planet.uniforms.uSeaRadius.value), new Vector3());
+        if (sea) {
+          const world = sea.clone().applyMatrix4(planet.matrixWorld);
+          if (!hit || ray.origin.distanceTo(world) < hit.distance) hit = { direction: sea.normalize() };
+        }
       }
     }
     if (!hit) return false;
@@ -89,12 +93,21 @@ export class SurfaceWalker {
   /** World units per metre on the current planet. */
   get metre() { return 1 / Math.max(this.planet?.params.unitScale ?? 1, 1e-9); }
   clear() { this.keys.clear(); this.move = { x: 0, y: 0 }; this.look = { x: 0, y: 0 }; }
-  exit() {
+  exit({ restore = true } = {}) {
     if (!this.active) return;
-    this.unfocus();
-    this.active = false; this.clear();
-    this.camera.position.copy(this.saved.position); this.camera.quaternion.copy(this.saved.quaternion);
-    this.camera.up.copy(this.saved.up); this.camera.near = this.saved.near; this.camera.updateProjectionMatrix();
+    const pose = { quaternion: this.camera.quaternion.clone(), up: this.camera.up.clone() };
+    this.clear();
+    if (restore) this.unfocus();
+    this.active = false;
+    if (restore) {
+      this.camera.position.copy(this.saved.position); this.camera.quaternion.copy(this.saved.quaternion);
+      this.camera.up.copy(this.saved.up);
+    } else {
+      this.camera.position.set(0, 0, 0);
+      this.camera.quaternion.copy(pose.quaternion);
+      this.camera.up.copy(pose.up);
+    }
+    this.camera.near = this.saved.near; this.camera.updateProjectionMatrix();
     if (this.saved.surfaceWalk === undefined) delete this.camera.userData.surfaceWalk;
     else this.camera.userData.surfaceWalk = this.saved.surfaceWalk;
     this.onChange(false);

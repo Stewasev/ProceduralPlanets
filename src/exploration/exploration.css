@@ -42,6 +42,8 @@
 .exploration-reticle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: .5; color: #f4f4f5; font: 20px var(--mono); pointer-events: none; }
 .exploration-marker { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); color: #93c5fd; text-shadow: 0 1px 4px #000; pointer-events: none; }
 .exploration-marker span { margin-top: 10px; padding: 2px 8px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass-bg); color: var(--text-main); font-size: 11.5px; font-weight: 500; text-shadow: none; }
+.exploration-beacon { color: #ffb15a; }
+.exploration-beacon span { border-color: rgba(255, 177, 90, .45); }
 
 /* glass overlay surface shared by every floating HUD element */
 .exploration .exploration-fly,

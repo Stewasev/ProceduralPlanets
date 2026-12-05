@@ -190,8 +190,8 @@ try {
   // Follow a real planet in another system through the UI and simulate time
   // deterministically to avoid spending minutes on a software GPU transfer.
   await clickText('.exploration-header button', 'Navigation');
-  await page.eval('window.__remote = window.planetExplorer.stream.systems[1].bodies[1]');
-  await page.eval('[...document.querySelectorAll(".exploration-catalogue section")][1].querySelectorAll("button")[1].click()');
+  await page.eval(`window.__remote = window.planetExplorer.stream.systems.flatMap(s => s.bodies).find(b => b.type !== 'star' && !b.home && (b.position.sector.x !== 0 || b.position.sector.y !== 0 || b.position.sector.z !== 0))`);
+  await page.eval(`[...document.querySelectorAll('.exploration-catalogue button')].find(b => b.textContent.includes(window.__remote.name)).click()`);
   await clickText('.exploration-tabs button', 'Flight');
   await clickText('.exploration-target-actions button', 'Approach target');
   await page.eval(`{
